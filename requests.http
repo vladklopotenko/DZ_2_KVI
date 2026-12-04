@@ -1,0 +1,347 @@
+@base = http://localhost:3000
+@missing = 00000000-0000-4000-8000-000000000000
+@film = {{createFilm.response.body.$.id}}
+@hall = {{createHall.response.body.$.id}}
+@showing = {{createShowing.response.body.$.id}}
+@booking = {{createBooking.response.body.$.id}}
+@unusedFilm = {{extraFilm.response.body.$.id}}
+@unusedHall = {{extraHall.response.body.$.id}}
+
+### List films (empty if no seed) — 200
+GET {{base}}/films
+
+### List bookings (empty if no seed) — 200
+GET {{base}}/bookings
+
+### Create film — 201
+# @name createFilm
+POST {{base}}/films
+Content-Type: application/json
+
+{"title": "Interstellar", "durationMinutes": 169, "releaseYear": 2014}
+
+### List films — 200
+GET {{base}}/films
+
+### Get film — 200
+GET {{base}}/films/{{film}}
+
+### Update film — 200
+PATCH {{base}}/films/{{film}}
+Content-Type: application/json
+
+{"title": "Interstellar updated"}
+
+### Missing field — 400
+POST {{base}}/films
+Content-Type: application/json
+
+{}
+
+### Wrong type — 400
+POST {{base}}/films
+Content-Type: application/json
+
+{"title": "Interstellar", "durationMinutes": "169", "releaseYear": 2014}
+
+### Negative duration — 400
+POST {{base}}/films
+Content-Type: application/json
+
+{"title": "Interstellar", "durationMinutes": -1, "releaseYear": 2014}
+
+### Unknown film — 404
+GET {{base}}/films/{{missing}}
+
+### Invalid patch — 400
+PATCH {{base}}/films/{{film}}
+Content-Type: application/json
+
+{"releaseYear": null}
+
+### Unknown patch — 404
+PATCH {{base}}/films/{{missing}}
+Content-Type: application/json
+
+{"title": "Test"}
+
+### Unknown delete — 404
+DELETE {{base}}/films/{{missing}}
+
+### Extra film — 201
+# @name extraFilm
+POST {{base}}/films
+Content-Type: application/json
+
+{"title": "Other", "durationMinutes": 169, "releaseYear": 2014}
+
+### Delete unused film — 204
+DELETE {{base}}/films/{{unusedFilm}}
+
+### Create hall — 201
+# @name createHall
+POST {{base}}/halls
+Content-Type: application/json
+
+{"name": "Hall 1", "rows": 3, "seatsPerRow": 5}
+
+### List halls — 200
+GET {{base}}/halls
+
+### Hall seats (15) — 200
+GET {{base}}/halls/{{hall}}
+
+### Duplicate hall — 409
+POST {{base}}/halls
+Content-Type: application/json
+
+{"name": "Hall 1", "rows": 3, "seatsPerRow": 5}
+
+### Missing hall field — 400
+POST {{base}}/halls
+Content-Type: application/json
+
+{}
+
+### Wrong hall type — 400
+POST {{base}}/halls
+Content-Type: application/json
+
+{"name": "Hall 1", "rows": "3", "seatsPerRow": 5}
+
+### Invalid hall number — 400
+POST {{base}}/halls
+Content-Type: application/json
+
+{"name": "Hall 1", "rows": 0, "seatsPerRow": 5}
+
+### Unknown hall — 404
+GET {{base}}/halls/{{missing}}
+
+### Unknown hall delete — 404
+DELETE {{base}}/halls/{{missing}}
+
+### Extra hall — 201
+# @name extraHall
+POST {{base}}/halls
+Content-Type: application/json
+
+{"name": "Other", "rows": 3, "seatsPerRow": 5}
+
+### Delete unused hall — 204
+DELETE {{base}}/halls/{{unusedHall}}
+
+### Create showing — 201
+# @name createShowing
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{film}}", "hallId": "{{hall}}", "startsAt": "2099-12-01T18:00:00Z", "price": 12500}
+
+### Earlier showing — 201
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{film}}", "hallId": "{{hall}}", "startsAt": "2099-12-01T12:00:00Z", "price": 12500}
+
+### Same time showing — 201
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{film}}", "hallId": "{{hall}}", "startsAt": "2099-12-01T18:00:00Z", "price": 12500}
+
+### All showings — 200
+GET {{base}}/showings
+
+### By film — 200
+GET {{base}}/showings?filmId={{film}}
+
+### By date — 200
+GET {{base}}/showings?date=2099-12-01
+
+### Both filters — 200
+GET {{base}}/showings?filmId={{film}}&date=2099-12-01
+
+### Invalid date query — 400
+GET {{base}}/showings?date=bad
+
+### Invalid calendar date — 400
+GET {{base}}/showings?date=2099-02-30
+
+### Get showing — 200
+GET {{base}}/showings/{{showing}}
+
+### Unknown showing — 404
+GET {{base}}/showings/{{missing}}
+
+### Unknown film ref — 400
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{missing}}", "hallId": "{{hall}}", "startsAt": "2099-12-01T18:00:00Z", "price": 12500}
+
+### Unknown hall ref — 400
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{film}}", "hallId": "{{missing}}", "startsAt": "2099-12-01T18:00:00Z", "price": 12500}
+
+### Invalid startsAt — 400
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{film}}", "hallId": "{{hall}}", "startsAt": "bad", "price": 12500}
+
+### Past showing — 400
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{film}}", "hallId": "{{hall}}", "startsAt": "2000-01-01T12:00:00Z", "price": 12500}
+
+### Invalid price — 400
+POST {{base}}/showings
+Content-Type: application/json
+
+{"filmId": "{{film}}", "hallId": "{{hall}}", "startsAt": "2099-12-01T18:00:00Z", "price": 0}
+
+### Missing showing fields — 400
+POST {{base}}/showings
+Content-Type: application/json
+
+{}
+
+### Referenced film — 409
+DELETE {{base}}/films/{{film}}
+
+### Referenced hall — 409
+DELETE {{base}}/halls/{{hall}}
+
+### Free seats — 200
+GET {{base}}/showings/{{showing}}/seats
+
+### Unknown showing seats — 404
+GET {{base}}/showings/{{missing}}/seats
+
+### Create booking (25000) — 201
+# @name createBooking
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 1, "seat": 1}, {"row": 1, "seat": 2}]}
+
+### All bookings — 200
+GET {{base}}/bookings
+
+### Showing bookings — 200
+GET {{base}}/showings/{{showing}}/bookings
+
+### Occupied seats — 200
+GET {{base}}/showings/{{showing}}/seats
+
+### Unknown showing booking — 404
+POST {{base}}/showings/{{missing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 1, "seat": 1}, {"row": 1, "seat": 2}]}
+
+### Unknown showing bookings — 404
+GET {{base}}/showings/{{missing}}/bookings
+
+### Empty seats — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": []}
+
+### Missing seat field — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 1}]}
+
+### Duplicate seats — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 2, "seat": 1}, {"row": 2, "seat": 1}]}
+
+### Outside row — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 4, "seat": 1}]}
+
+### Outside seat — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 1, "seat": 6}]}
+
+### Nonpositive seat — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 0, "seat": 1}]}
+
+### Fractional seat — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 1, "seat": 1.5}]}
+
+### Wrong seat type — 400
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": "1", "seat": 1}]}
+
+### Conflict with free seat (no partial booking) — 409
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 2, "seat": 2}, {"row": 1, "seat": 1}]}
+
+### Verify row 2 seat 2 still free — 200
+GET {{base}}/showings/{{showing}}/seats
+
+### Cancel booking — 204
+DELETE {{base}}/bookings/{{booking}}
+
+### Verify all seats free — 200
+GET {{base}}/showings/{{showing}}/seats
+
+### Cancel again — 404
+DELETE {{base}}/bookings/{{booking}}
+
+### Rebook released seats — 201
+POST {{base}}/showings/{{showing}}/bookings
+Content-Type: application/json
+
+{"seats": [{"row": 1, "seat": 1}, {"row": 1, "seat": 2}]}
+
+### Swagger — 200
+GET {{base}}/docs-json
+
+### First page — 200
+GET {{base}}/showings?page=1&limit=2
+
+### Next page — 200
+GET {{base}}/showings?page=2&limit=2
+
+### Filters and pagination — 200
+GET {{base}}/showings?filmId={{film}}&date=2099-12-01&page=1&limit=1
+
+### Invalid page — 400
+GET {{base}}/showings?page=0
+
+### Invalid limit — 400
+GET {{base}}/showings?limit=101
+
+### Fractional page — 400
+GET {{base}}/showings?page=1.5
+
+### Non-numeric limit — 400
+GET {{base}}/showings?limit=abc
+
+### Out-of-range page — 200, empty items
+GET {{base}}/showings?page=100000&limit=10

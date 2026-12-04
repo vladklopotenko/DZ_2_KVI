@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+const base = process.env.API_URL || 'http://localhost:3000';
+async function req(method, path, body, expected) {
+  const r=await fetch(base+path,{method,headers:body===undefined?{}:{'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  const text=await r.text();
+  if(expected!==undefined) assert.equal(r.status,expected,`${method} ${path}: ${text}`);
+  return {status:r.status,data:text?JSON.parse(text):null};
+}
+const suffix=randomUUID();
+const film=(await req('POST','/films',{title:'Smoke '+suffix,durationMinutes:100,releaseYear:2025},201)).data;
+const hall=(await req('POST','/halls',{name:'Smoke '+suffix,rows:3,seatsPerRow:5},201)).data;
+assert.equal((await req('GET',`/halls/${hall.id}`,undefined,200)).data.seats.length,15);
+const startsAt=new Date(Date.now()+86400000*2).toISOString();
+const showing=(await req('POST','/showings',{filmId:film.id,hallId:hall.id,startsAt,price:12500},201)).data;
+const q=`/showings?filmId=${film.id}&date=${startsAt.slice(0,10)}&page=1&limit=1`;
+const page=(await req('GET',q,undefined,200)).data;
+assert.equal(page.total,1); assert.equal(page.items[0].id,showing.id); assert.equal(page.items[0].filmTitle,film.title);
+await req('DELETE',`/films/${film.id}`,undefined,409);
+await req('DELETE',`/halls/${hall.id}`,undefined,409);
+const path=`/showings/${showing.id}/bookings`;
+const a=[{row:1,seat:1},{row:1,seat:2}], b=[{row:1,seat:1},{row:2,seat:1}];
+await req('POST',path,{seats:[a[0],a[0]]},400);
+const results=await Promise.all([req('POST',path,{seats:a}),req('POST',path,{seats:b})]);
+assert.deepEqual(results.map(r=>r.status).sort(),[201,409]);
+const winner=results.find(r=>r.status===201).data, loser=results.find(r=>r.status===409).data;
+assert.equal(winner.totalPrice,25000); assert.equal(loser.statusCode,409); assert.equal(loser.path,path);
+assert.equal((await req('GET',path,undefined,200)).data.length,1);
+const seatPath=`/showings/${showing.id}/seats`;
+assert.equal((await req('GET',seatPath,undefined,200)).data.filter(s=>s.isBooked).length,2);
+await req('DELETE',`/bookings/${winner.id}`,undefined,204);
+assert.equal((await req('GET',seatPath,undefined,200)).data.filter(s=>s.isBooked).length,0);
+assert.equal((await req('GET',path,undefined,200)).data.length,0);
+await req('DELETE',`/bookings/${winner.id}`,undefined,404);
+console.log('Smoke tests passed (including concurrent booking and rollback). Test film, hall and showing remain in database.');
